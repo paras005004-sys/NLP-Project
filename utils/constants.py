@@ -8,3 +8,12 @@ TEXT_VOCAB_SIZE = 50000
 SUMMARY_VOCAB_SIZE = 10000
 BATCH_SIZE = 64
 EPOCHS = 20 
+
+# data paths
+RAW_DATA_PATH = "data/data.csv"
+
+# model save paths
+MODEL_DIR = "models/saved"
+ENCODER_PATH = f"{MODEL_DIR}/encoder.h5"
+DECODER_PATH = f"{MODEL_DIR}/decoder.h5"
+SEQ2SEQ_PATH = f"{MODEL_DIR}/seq2seq.h5"

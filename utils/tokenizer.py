@@ -1,7 +1,6 @@
-# tokenizer.py
+# utils/tokenizer.py
 
 from keras.layers import TextVectorization
-
 
 class TokenizerWrapper:
     def __init__(
