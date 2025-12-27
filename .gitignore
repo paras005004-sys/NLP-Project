@@ -5,7 +5,7 @@ data/
 # models
 models/saved/
 *.h5
-
+seq2seq.h5
 # notebooks
 *.ipynb_checkpoints
 *.ipynb
