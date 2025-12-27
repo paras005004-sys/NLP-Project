@@ -1,1 +1,15 @@
-data.csv
+# datasets
+data/
+*.csv
+
+# models
+models/saved/
+*.h5
+
+# notebooks
+*.ipynb_checkpoints
+*.ipynb
+
+# python
+__pycache__/
+.env
