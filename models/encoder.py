@@ -4,7 +4,7 @@ from utils.constants import EMBEDDING_DIM, LATENT_DIM
 
 def build_encoder(vocab_size):
     encoder_inputs = Input(shape=(None,))
-    encoder_embed = Embedding(
+    encoder_embedding = Embedding(
         vocab_size,
         EMBEDDING_DIM,
         mask_zero=True
@@ -12,8 +12,12 @@ def build_encoder(vocab_size):
 
     encoder_lstm = LSTM(
         LATENT_DIM,
-        return_state=True
+        return_sequences=True,
+        return_state=True,
+        name="encoder_lstm",
     )
-    _, state_h, state_c = encoder_lstm(encoder_embed)
-
-    return Model(encoder_inputs, [state_h, state_c])
+    encoder_outputs, state_h, state_c = encoder_lstm(encoder_embedding)
+    return Model(
+        encoder_inputs, 
+        [encoder_outputs,state_h, state_c]
+        )
