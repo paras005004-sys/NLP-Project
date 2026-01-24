@@ -7,7 +7,7 @@ def build_encoder(vocab_size):
     encoder_embedding = Embedding(
         vocab_size,
         EMBEDDING_DIM,
-        mask_zero=True
+        mask_zero=False
     )(encoder_inputs)
 
     encoder_lstm = LSTM(

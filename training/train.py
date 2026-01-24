@@ -1,7 +1,8 @@
 import os
 import pandas as pd
 import tensorflow as tf
-
+import pickle
+from keras.models import Model
 from keras.optimizers import Adam
 from keras.callbacks import EarlyStopping, ReduceLROnPlateau
 
@@ -9,7 +10,6 @@ from utils.constants import (
     RAW_DATA_PATH,
     ENCODER_PATH,
     DECODER_PATH,
-    SEQ2SEQ_PATH,
     TEXT_VOCAB_SIZE,
     SUMMARY_VOCAB_SIZE,
     MAX_TEXT_LEN,
@@ -20,17 +20,15 @@ from data.preprocessing import prepare_data
 from utils.tokenizer import TokenizerWrapper
 from models.encoder import build_encoder
 from models.decoder import build_decoder
-from models.seq2seq import build_seq2seq
 
 
 def train():
     # Load dataset
-    df = pd.read_csv(RAW_DATA_PATH).head(5000)
+    df = pd.read_csv(RAW_DATA_PATH).head(20000)
     df = df[["Text", "Summary"]].dropna()
 
     texts = df["Text"].astype(str).tolist()
     summaries = df["Summary"].astype(str).tolist()
-
     # Preprocess
     texts, summaries = prepare_data(texts, summaries)
 
@@ -48,32 +46,40 @@ def train():
     text_tokenizer.fit(texts)
     summary_tokenizer.fit(summaries)
 
-    encoder_input = text_tokenizer.encode(texts)
+    encoder_input_data = text_tokenizer.encode(texts)
     decoder_full = summary_tokenizer.encode(summaries)
+    # Teacher Forcing
+    decoder_input_data = decoder_full[:, :-1]
+    decoder_target_data = decoder_full[:, 1:]
+    decoder_target_data = decoder_target_data[..., None]
 
-    # Teacher forcing
-    decoder_input = decoder_full[:, :-1]
-    decoder_target = decoder_full[:, 1:]
-    decoder_target = decoder_target[..., None]
+    # Build ATTENTION model
+    encoder = build_encoder(TEXT_VOCAB_SIZE)
+    encoder_inputs = encoder.input
+    encoder_outputs, state_h, state_c = encoder.output
 
-    # Build model 
-    model = build_seq2seq(
-        TEXT_VOCAB_SIZE,
-        SUMMARY_VOCAB_SIZE
+    decoder = build_decoder(SUMMARY_VOCAB_SIZE)
+    decoder_inputs, _, _, _ = decoder.input
+
+    decoder_outputs = decoder(
+        [decoder_inputs, encoder_outputs, state_h, state_c]
     )
 
+    model = Model(
+        [encoder_inputs, decoder_inputs],
+        decoder_outputs
+    )
+
+    model.summary()
     # Compile
     model.compile(
         optimizer=Adam(learning_rate=1e-3),
         loss="sparse_categorical_crossentropy"
     )
-
-    model.summary()
-
-    # Train 
+    # Train
     model.fit(
-        [encoder_input, decoder_input],
-        decoder_target,
+        [encoder_input_data, decoder_input_data],
+        decoder_target_data,
         batch_size=32,
         epochs=20,
         validation_split=0.1,
@@ -90,20 +96,21 @@ def train():
             )
         ]
     )
-
-    # Save models 
-    os.makedirs("models/saved", exist_ok=True)
-
-    model.save(SEQ2SEQ_PATH)
-
-    # Save encoder & decoder separately (for inference)
-    encoder = build_encoder(TEXT_VOCAB_SIZE)
-    decoder = build_decoder(SUMMARY_VOCAB_SIZE)
+    # Save models
+    os.makedirs(os.path.dirname(ENCODER_PATH), exist_ok=True)
 
     encoder.save(ENCODER_PATH)
     decoder.save(DECODER_PATH)
+    # Save tokenizers
+    os.makedirs("models/saved", exist_ok=True)
 
-    print("Models saved successfully")
+    with open("models/saved/text_tokenizer.pkl", "wb") as f:
+        pickle.dump(text_tokenizer, f)
+
+    with open("models/saved/summary_tokenizer.pkl", "wb") as f:
+        pickle.dump(summary_tokenizer, f)
+
+    print("✅ Training complete. Encoder & Decoder saved.")
 
 
 if __name__ == "__main__":

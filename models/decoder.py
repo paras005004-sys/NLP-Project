@@ -15,7 +15,7 @@ def build_decoder(vocab_size):
     decoder_embedding = Embedding(
         vocab_size,
         EMBEDDING_DIM,
-        mask_zero=True,
+        mask_zero=False,
         name="decoder_embedding"
     )(decoder_inputs)
 

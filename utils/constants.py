@@ -2,7 +2,7 @@ EMBEDDING_DIM = 256
 LATENT_DIM = 512
 
 MAX_TEXT_LEN = 100
-MAX_SUMMARY_LEN = 15
+MAX_SUMMARY_LEN = 30
 
 TEXT_VOCAB_SIZE = 50000
 SUMMARY_VOCAB_SIZE = 10000
@@ -14,6 +14,6 @@ RAW_DATA_PATH = "data/data.csv"
 
 # model save paths
 MODEL_DIR = "models/saved"
-ENCODER_PATH = f"{MODEL_DIR}/encoder.h5"
-DECODER_PATH = f"{MODEL_DIR}/decoder.h5"
+ENCODER_PATH = f"{MODEL_DIR}/encoder.keras"
+DECODER_PATH = f"{MODEL_DIR}/decoder.keras"
 SEQ2SEQ_PATH = f"{MODEL_DIR}/seq2seq.h5"
