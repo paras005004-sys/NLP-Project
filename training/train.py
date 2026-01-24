@@ -24,7 +24,7 @@ from models.decoder import build_decoder
 
 def train():
     # Load dataset
-    df = pd.read_csv(RAW_DATA_PATH).head(20000)
+    df = pd.read_csv(RAW_DATA_PATH).head(25000)
     df = df[["Text", "Summary"]].dropna()
 
     texts = df["Text"].astype(str).tolist()

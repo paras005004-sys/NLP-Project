@@ -7,91 +7,75 @@ from utils.constants import (
     DECODER_PATH
 )
 
-# Load trained models
-encoder_model = load_model(ENCODER_PATH)
-decoder_model = load_model(DECODER_PATH)
+# words to penalize (your dataset bias)
+BAD_WORDS = {"great", "product", "good", "nice"}
 
-
-def build_token_maps(tokenizer):
+def summarize(input_seq, summary_tokenizer, beam_width=3):
     """
-    Build word_index and index_word from TokenizerWrapper
-    """
-    vocab = tokenizer.get_vocab()
-    word_index = {word: idx for idx, word in enumerate(vocab)}
-    index_word = {idx: word for idx, word in enumerate(vocab)}
-    return word_index, index_word
-
-
-def summarize(text_seq, summary_tokenizer):
-    """
-    Generate summary for a single encoded text sequence
+    Beam-search decoding for seq2seq WITHOUT <start>/<end> tokens
+    Compatible with your trained encoder/decoder models
     """
 
-    # Encode input text
-    encoder_outputs, state_h, state_c = encoder_model.predict(
-        text_seq, verbose=0
-    )
+    # load models
+    encoder_model = load_model(ENCODER_PATH)
+    decoder_model = load_model(DECODER_PATH)
 
-    # Token maps
-    word_index, index_word = build_token_maps(summary_tokenizer)
+    # encode input
+    encoder_outputs, state_h, state_c = encoder_model.predict(input_seq, verbose=0)
 
-    start_token = word_index.get("start")
-    end_token = word_index.get("end")
+    # vocabulary
+    vocab = summary_tokenizer.get_vocab()
+    index_word = dict(enumerate(vocab))
+    word_index = {w: i for i, w in index_word.items()}
 
-    if start_token is None or end_token is None:
-        raise ValueError(" start or end token not found in tokenizer vocab")
+    # assume 0 is padding → start with empty sequence
+    beams = [([], 0.0)]
 
-    # Initial decoder input (<start>)
-    target_seq = np.array([[start_token]])
+    for step in range(MAX_SUMMARY_LEN):
+        new_beams = []
 
-    summary_tokens = []
+        for seq, score in beams:
+            if len(seq) == 0:
+                target_seq = np.zeros((1, 1), dtype="int64")
+            else:
+                target_seq = np.array(seq).reshape(1, -1)
 
-    for _ in range(MAX_SUMMARY_LEN):
+            # IMPORTANT: decoder expects 4 inputs
+            output_tokens = decoder_model.predict(
+                [target_seq, encoder_outputs, state_h, state_c],
+                verbose=0
+            )
 
-        # Decoder prediction
-        output_tokens = decoder_model.predict(
-            [target_seq, encoder_outputs, state_h, state_c],
-            verbose=0
-        )
+            probs = output_tokens[0, -1]
+            top_tokens = np.argsort(probs)[-beam_width:]
 
-        # temperature decoding
-        probs = output_tokens[0, -1, :]
+            for tok in top_tokens:
+                prob = probs[tok]
+                if prob <= 0:
+                    continue
 
-        # temperature sampling (reduces repetition)
-        temperature = 0.8
-        probs = np.log(probs + 1e-9) / temperature
-        probs = np.exp(probs)
-        probs = probs / np.sum(probs)
+                word = index_word.get(tok, "")
 
-        sampled_token = np.random.choice(len(probs), p=probs)
+                new_score = score + np.log(prob + 1e-9)
 
-        # stop if same word repeats too much
-        if len(summary_tokens) > 3 and summary_tokens[-1] == index_word.get(sampled_token, ""):
-            break
+                # penalize boring words
+                if word in BAD_WORDS:
+                    new_score -= 2.0
 
-        # Stop condition
-        if sampled_token == end_token:
-            break
+                new_beams.append((seq + [tok], new_score))
 
-        word = index_word.get(sampled_token, "")
-        if word not in ["<start>", "<end>", ""]:
-            summary_tokens.append(word)
+        beams = sorted(
+            new_beams,
+            key=lambda x: x[1],
+            reverse=True
+        )[:beam_width]
 
-        # Update target sequence
-        target_seq = np.array([[sampled_token]])
+    best_seq = beams[0][0]
 
-    return " ".join(summary_tokens)
+    summary_words = [
+        index_word.get(tok, "")
+        for tok in best_seq
+        if tok != 0
+    ]
 
-
-def batch_summarize(text_seqs, summary_tokenizer):
-    """
-    Generate summaries for multiple encoded text sequences
-    """
-    summaries = []
-
-    for seq in text_seqs:
-        seq = np.expand_dims(seq, axis=0)
-        summary = summarize(seq, summary_tokenizer)
-        summaries.append(summary)
-
-    return summaries
+    return " ".join(summary_words)

@@ -9,7 +9,7 @@ with open("models/saved/text_tokenizer.pkl", "rb") as f:
 with open("models/saved/summary_tokenizer.pkl", "rb") as f:
     summary_tokenizer = pickle.load(f)
 
-sample_text = "The Indian Space Research Organisation successfully launched a new satellite to improve communication and weather forecasting."
+sample_text = "These headphones have amazing sound quality and battery life."
 
 # Preprocess (same as training)
 sample_text = clean_text(sample_text)
