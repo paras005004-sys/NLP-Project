@@ -1,1 +1,5 @@
 tensorflow
+pandas
+datasets
+tqdm
+rouge-score

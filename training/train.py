@@ -8,6 +8,7 @@ from keras.callbacks import EarlyStopping, ReduceLROnPlateau
 
 from utils.constants import (
     RAW_DATA_PATH,
+    VALIDATION_DATA_PATH,
     ENCODER_PATH,
     DECODER_PATH,
     TEXT_VOCAB_SIZE,
@@ -24,13 +25,25 @@ from models.decoder import build_decoder
 
 def train():
     # Load dataset
-    df = pd.read_csv(RAW_DATA_PATH).head(25000)
-    df = df[["Text", "Summary"]].dropna()
+    print("Loading datasets...")
+    train_df = pd.read_csv(RAW_DATA_PATH).head(10000)
+    val_df = pd.read_csv(VALIDATION_DATA_PATH).head(10000)
+    
+    # Drop NAs
+    train_df = train_df[["Text", "Summary"]].dropna()
+    val_df = val_df[["Text", "Summary"]].dropna()
+    
+    # Load texts
+    train_texts = train_df["Text"].astype(str).tolist()
+    train_summaries = train_df["Summary"].astype(str).tolist()
+    
+    val_texts = val_df["Text"].astype(str).tolist()
+    val_summaries = val_df["Summary"].astype(str).tolist()
 
-    texts = df["Text"].astype(str).tolist()
-    summaries = df["Summary"].astype(str).tolist()
     # Preprocess
-    texts, summaries = prepare_data(texts, summaries)
+    print(f"Preprocessing {len(train_texts)} training samples and {len(val_texts)} validation samples...")
+    train_texts, train_summaries = prepare_data(train_texts, train_summaries)
+    val_texts, val_summaries = prepare_data(val_texts, val_summaries)
 
     # Tokenization
     text_tokenizer = TokenizerWrapper(
@@ -43,15 +56,23 @@ def train():
         max_length=MAX_SUMMARY_LEN
     )
 
-    text_tokenizer.fit(texts)
-    summary_tokenizer.fit(summaries)
+    print("Fitting tokenizers on training data...")
+    text_tokenizer.fit(train_texts)
+    summary_tokenizer.fit(train_summaries)
 
-    encoder_input_data = text_tokenizer.encode(texts)
-    decoder_full = summary_tokenizer.encode(summaries)
-    # Teacher Forcing
+    # Encode Training Data
+    encoder_input_data = text_tokenizer.encode(train_texts)
+    decoder_full = summary_tokenizer.encode(train_summaries)
     decoder_input_data = decoder_full[:, :-1]
     decoder_target_data = decoder_full[:, 1:]
     decoder_target_data = decoder_target_data[..., None]
+    
+    # Encode Validation Data
+    val_encoder_input = text_tokenizer.encode(val_texts)
+    val_decoder_full = summary_tokenizer.encode(val_summaries)
+    val_decoder_input = val_decoder_full[:, :-1]
+    val_decoder_target = val_decoder_full[:, 1:]
+    val_decoder_target = val_decoder_target[..., None]
 
     # Build ATTENTION model
     encoder = build_encoder(TEXT_VOCAB_SIZE)
@@ -80,12 +101,16 @@ def train():
         loss="sparse_categorical_crossentropy"
     )
     # Train
+    print("Starting training...")
     model.fit(
         [encoder_input_data, decoder_input_data],
         decoder_target_data,
         batch_size=32,
-        epochs=20,
-        validation_split=0.1,
+        epochs=10, # Reduced epochs since dataset is larger
+        validation_data=(
+            [val_encoder_input, val_decoder_input],
+            val_decoder_target
+        ),
         callbacks=[
             EarlyStopping(
                 monitor="val_loss",
