@@ -15,9 +15,12 @@ encoder_outputs, state_h, state_c = encoder.output
 decoder = build_decoder(SUMMARY_VOCAB_SIZE)
 decoder_inputs, _, _, _ = decoder.input
 
-decoder_outputs = decoder(
+decoder_outputs_all = decoder(
     [decoder_inputs, encoder_outputs, state_h, state_c]
 )
+
+# Decoder returns [outputs, state_h, state_c], we only need outputs for training
+decoder_outputs = decoder_outputs_all[0]
 
 # Final training model
 model = Model(

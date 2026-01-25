@@ -11,6 +11,13 @@ from utils.constants import (
 def summarize(input_seq, summary_tokenizer, beam_width=4):
     encoder_model = load_model(ENCODER_PATH)
     decoder_model = load_model(DECODER_PATH)
+    
+    # Detect if decoder returns states (new) or just outputs (old)
+    test_output = decoder_model.predict(
+        [np.array([[0]]), np.zeros((1, 1, 512)), np.zeros((1, 512)), np.zeros((1, 512))],
+        verbose=0
+    )
+    has_states = isinstance(test_output, list) and len(test_output) == 3
 
     encoder_outputs, state_h, state_c = encoder_model.predict(input_seq, verbose=0)
 
@@ -39,22 +46,29 @@ def summarize(input_seq, summary_tokenizer, beam_width=4):
 
             target_seq = np.array([[tokens[-1]]])
 
-            output_tokens = decoder_model.predict(
+            decoder_output = decoder_model.predict(
                 [target_seq, encoder_outputs, h, c],
                 verbose=0
             )
+            
+            # Handle both old (1 output) and new (3 outputs) architectures
+            if has_states:
+                output_tokens, new_h, new_c = decoder_output
+            else:
+                output_tokens = decoder_output
+                new_h, new_c = h, c  # Keep old states for old models
 
             probs = output_tokens[0, -1, :].astype("float64")
 
-            # repetition penalty
+            # repetition penalty (softened)
             for t in tokens:
-                probs[t] *= 0.1
+                probs[t] *= 0.5
 
-            # generic word penalty
+            # generic word penalty (softened)
             for w in BAD_WORDS:
                 idx = word_index.get(w)
                 if idx is not None:
-                    probs[idx] *= 0.05
+                    probs[idx] *= 0.3
 
             # normalize
             probs /= probs.sum() + 1e-9
@@ -79,7 +93,7 @@ def summarize(input_seq, summary_tokenizer, beam_width=4):
                 final_score = new_score / length_penalty
 
                 new_beams.append(
-                    (new_tokens, final_score, h, c, new_coverage)
+                    (new_tokens, final_score, new_h, new_c, new_coverage)
                 )
 
         beams = sorted(

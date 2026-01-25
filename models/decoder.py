@@ -25,7 +25,7 @@ def build_decoder(vocab_size):
         return_state=True,
         name="decoder_lstm"
     )
-    decoder_outputs, _, _ = decoder_lstm(
+    decoder_outputs, state_h_out, state_c_out = decoder_lstm(
         decoder_embedding,
         initial_state=[state_h_input, state_c_input]
     )
@@ -47,6 +47,6 @@ def build_decoder(vocab_size):
     decoder_outputs = decoder_dense(decoder_combined_context)
 
     return Model(
-        [decoder_inputs,encoder_outputs,state_h_input,state_c_input],
-        decoder_outputs
+        [decoder_inputs, encoder_outputs, state_h_input, state_c_input],
+        [decoder_outputs, state_h_out, state_c_out]
     )
