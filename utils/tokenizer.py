@@ -9,6 +9,11 @@ class TokenizerWrapper:
         max_length=120,
         standardize="lower_and_strip_punctuation",
     ):
+        # Save config for pickling
+        self.vocab_size = vocab_size
+        self.max_length = max_length
+        self.standardize = standardize
+        
         self.vectorizer = TextVectorization(
             max_tokens=vocab_size,
             output_mode="int",
@@ -24,3 +29,26 @@ class TokenizerWrapper:
 
     def get_vocab(self):
         return self.vectorizer.get_vocabulary()
+
+    def __getstate__(self):
+        """Custom pickling to avoid UnicodeEncodeError on Windows."""
+        return {
+            "vocab_size": self.vocab_size,
+            "max_length": self.max_length,
+            "standardize": self.standardize,
+            "vocabulary": self.vectorizer.get_vocabulary(),
+        }
+
+    def __setstate__(self, state):
+        """Restore from custom pickle."""
+        self.vocab_size = state["vocab_size"]
+        self.max_length = state["max_length"]
+        self.standardize = state["standardize"]
+        
+        self.vectorizer = TextVectorization(
+            max_tokens=self.vocab_size,
+            output_mode="int",
+            output_sequence_length=self.max_length,
+            standardize=self.standardize,
+        )
+        self.vectorizer.set_vocabulary(state["vocabulary"])
