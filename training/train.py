@@ -26,8 +26,8 @@ from models.decoder import build_decoder
 def train():
     # Load dataset
     print("Loading datasets...")
-    train_df = pd.read_csv(RAW_DATA_PATH).head(10000)
-    val_df = pd.read_csv(VALIDATION_DATA_PATH).head(10000)
+    train_df = pd.read_csv(RAW_DATA_PATH).head(50000)
+    val_df = pd.read_csv(VALIDATION_DATA_PATH).head(50000)
     
     # Drop NAs
     train_df = train_df[["Text", "Summary"]].dropna()
@@ -98,14 +98,15 @@ def train():
     # Compile
     model.compile(
         optimizer=Adam(learning_rate=1e-3),
-        loss="sparse_categorical_crossentropy"
+        loss="sparse_categorical_crossentropy",
+        jit_compile=True
     )
     # Train
     print("Starting training...")
     model.fit(
         [encoder_input_data, decoder_input_data],
         decoder_target_data,
-        batch_size=32,
+        batch_size=16,
         epochs=10, # Reduced epochs since dataset is larger
         validation_data=(
             [val_encoder_input, val_decoder_input],
@@ -138,7 +139,7 @@ def train():
     with open("models/saved/summary_tokenizer.pkl", "wb") as f:
         pickle.dump(summary_tokenizer, f)
 
-    print("✅ Training complete. Encoder & Decoder saved.")
+    print("Training complete. Encoder & Decoder saved.")
 
 
 if __name__ == "__main__":
