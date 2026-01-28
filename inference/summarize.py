@@ -4,7 +4,8 @@ from keras.models import load_model
 from utils.constants import (
     MAX_SUMMARY_LEN,
     ENCODER_PATH,
-    DECODER_PATH
+    DECODER_PATH,
+    LATENT_DIM
 )
 
 
@@ -14,7 +15,7 @@ def summarize(input_seq, summary_tokenizer, beam_width=4):
     
     # Detect if decoder returns states (new) or just outputs (old)
     test_output = decoder_model.predict(
-        [np.array([[0]]), np.zeros((1, 1, 512)), np.zeros((1, 512)), np.zeros((1, 512))],
+        [np.array([[0]]), np.zeros((1, 1, LATENT_DIM)), np.zeros((1, LATENT_DIM)), np.zeros((1, LATENT_DIM))],
         verbose=0
     )
     has_states = isinstance(test_output, list) and len(test_output) == 3

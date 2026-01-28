@@ -40,15 +40,24 @@ class TokenizerWrapper:
         }
 
     def __setstate__(self, state):
-        """Restore from custom pickle."""
-        self.vocab_size = state["vocab_size"]
-        self.max_length = state["max_length"]
-        self.standardize = state["standardize"]
-        
-        self.vectorizer = TextVectorization(
-            max_tokens=self.vocab_size,
-            output_mode="int",
-            output_sequence_length=self.max_length,
-            standardize=self.standardize,
-        )
-        self.vectorizer.set_vocabulary(state["vocabulary"])
+        """Restore from custom pickle - handles both old and new formats."""
+        # Check if this is the new format (has 'vocabulary' key)
+        if "vocabulary" in state:
+            # New format with explicit vocabulary
+            self.vocab_size = state["vocab_size"]
+            self.max_length = state["max_length"]
+            self.standardize = state["standardize"]
+            
+            self.vectorizer = TextVectorization(
+                max_tokens=self.vocab_size,
+                output_mode="int",
+                output_sequence_length=self.max_length,
+                standardize=self.standardize,
+            )
+            self.vectorizer.set_vocabulary(state["vocabulary"])
+        elif "vectorizer" in state:
+            # Old format - restore attributes directly
+            self.__dict__.update(state)
+        else:
+            # Fallback for other old formats
+            self.__dict__.update(state)

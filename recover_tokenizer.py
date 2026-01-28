@@ -12,7 +12,8 @@ from utils.constants import (
     TEXT_VOCAB_SIZE,
     MAX_TEXT_LEN,
     SUMMARY_VOCAB_SIZE,
-    MAX_SUMMARY_LEN
+    MAX_SUMMARY_LEN,
+    MODEL_DIR
 )
 from utils.tokenizer import TokenizerWrapper
 from data.preprocessing import prepare_data
@@ -41,11 +42,11 @@ def recover_tokenizers():
     text_tokenizer.fit(texts)
     
     # 4. Save Text Tokenizer
-    save_path = "models/saved/text_tokenizer.pkl"
+    save_path = os.path.join(MODEL_DIR, "text_tokenizer.pkl")
     print(f"Saving new tokenizer to {save_path}...")
     
     # Ensure directory exists
-    os.makedirs(os.path.dirname(save_path), exist_ok=True)
+    os.makedirs(MODEL_DIR, exist_ok=True)
     
     with open(save_path, "wb") as f:
         pickle.dump(text_tokenizer, f)
@@ -53,14 +54,15 @@ def recover_tokenizers():
     print("✅ Text Tokenizer recovered and saved successfully!")
     
     # Verify Summary Tokenizer (Optional, but good to check)
-    if not os.path.exists("models/saved/summary_tokenizer.pkl"):
+    summary_tokenizer_path = os.path.join(MODEL_DIR, "summary_tokenizer.pkl")
+    if not os.path.exists(summary_tokenizer_path):
         print("⚠️ Summary tokenizer also missing, recreating...")
         summary_tokenizer = TokenizerWrapper(
             vocab_size=SUMMARY_VOCAB_SIZE,
             max_length=MAX_SUMMARY_LEN
         )
         summary_tokenizer.fit(summaries)
-        with open("models/saved/summary_tokenizer.pkl", "wb") as f:
+        with open(summary_tokenizer_path, "wb") as f:
             pickle.dump(summary_tokenizer, f)
         print("✅ Summary Tokenizer restored.")
     else:

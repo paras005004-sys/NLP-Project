@@ -14,7 +14,8 @@ from utils.constants import (
     TEXT_VOCAB_SIZE,
     SUMMARY_VOCAB_SIZE,
     MAX_TEXT_LEN,
-    MAX_SUMMARY_LEN
+    MAX_SUMMARY_LEN,
+    MODEL_DIR
 )
 
 from data.preprocessing import prepare_data
@@ -131,12 +132,12 @@ def train():
     encoder.save(ENCODER_PATH)
     decoder.save(DECODER_PATH)
     # Save tokenizers
-    os.makedirs("models/saved", exist_ok=True)
+    os.makedirs(MODEL_DIR, exist_ok=True)
 
-    with open("models/saved/text_tokenizer.pkl", "wb") as f:
+    with open(os.path.join(MODEL_DIR, "text_tokenizer.pkl"), "wb") as f:
         pickle.dump(text_tokenizer, f)
 
-    with open("models/saved/summary_tokenizer.pkl", "wb") as f:
+    with open(os.path.join(MODEL_DIR, "summary_tokenizer.pkl"), "wb") as f:
         pickle.dump(summary_tokenizer, f)
 
     print("Training complete. Encoder & Decoder saved.")
