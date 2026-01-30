@@ -3,11 +3,6 @@ echo ============================================
 echo Starting Text Summarization API Server
 echo ============================================
 
-REM Activate virtual environment if exists
-if exist "venv_gpu\Scripts\activate.bat" (
-    call venv_gpu\Scripts\activate.bat
-)
-
 REM Set environment variables
 set PYTHONPATH=%~dp0
 

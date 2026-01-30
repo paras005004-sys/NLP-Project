@@ -25,8 +25,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# Import model components
-from keras.models import load_model
+# Import project components
 from utils.constants import (
     MAX_TEXT_LEN,
     MAX_SUMMARY_LEN,
@@ -35,71 +34,60 @@ from utils.constants import (
     LATENT_DIM,
     MODEL_DIR
 )
+from inference.summarize import summarize
+from data.preprocessing import clean_text
 
 # ============================================
 # Global Model Cache
 # ============================================
 class ModelCache:
-    """Singleton to hold loaded models and tokenizers."""
-    encoder_model = None
-    decoder_model = None
+    """Singleton to hold loaded tokenizers."""
     text_tokenizer = None
     summary_tokenizer = None
-    has_states = None
     is_loaded = False
 
 model_cache = ModelCache()
 
 
-def load_models():
-    """Load all models and tokenizers into memory."""
-    logger.info("Loading models and tokenizers...")
+def load_tokenizers():
+    """Load tokenizers into memory."""
+    logger.info("Loading tokenizers...")
     start_time = time.time()
     
     try:
-        # Check if model files exist
-        if not os.path.exists(ENCODER_PATH):
-            logger.warning(f"Encoder model not found at {ENCODER_PATH}")
-            logger.warning("Server starting without models - /summarize will return 503")
+        text_tokenizer_path = os.path.join(MODEL_DIR, "text_tokenizer.pkl")
+        summary_tokenizer_path = os.path.join(MODEL_DIR, "summary_tokenizer.pkl")
+        
+        # Check if tokenizer files exist
+        if not os.path.exists(text_tokenizer_path):
+            logger.warning(f"Text tokenizer not found at {text_tokenizer_path}")
+            logger.warning("Server starting without tokenizers - /summarize will return 503")
             return
         
-        if not os.path.exists(DECODER_PATH):
-            logger.warning(f"Decoder model not found at {DECODER_PATH}")
-            logger.warning("Server starting without models - /summarize will return 503")
+        if not os.path.exists(summary_tokenizer_path):
+            logger.warning(f"Summary tokenizer not found at {summary_tokenizer_path}")
+            logger.warning("Server starting without tokenizers - /summarize will return 503")
             return
-        
-        # Load encoder and decoder
-        model_cache.encoder_model = load_model(ENCODER_PATH)
-        model_cache.decoder_model = load_model(DECODER_PATH)
         
         # Load tokenizers
-        with open(f"{MODEL_DIR}/text_tokenizer.pkl", "rb") as f:
+        with open(text_tokenizer_path, "rb") as f:
             model_cache.text_tokenizer = pickle.load(f)
-        with open(f"{MODEL_DIR}/summary_tokenizer.pkl", "rb") as f:
+        with open(summary_tokenizer_path, "rb") as f:
             model_cache.summary_tokenizer = pickle.load(f)
         
-        # Detect decoder architecture
-        test_output = model_cache.decoder_model.predict(
-            [np.array([[0]]), np.zeros((1, 1, LATENT_DIM)), np.zeros((1, LATENT_DIM)), np.zeros((1, LATENT_DIM))],
-            verbose=0
-        )
-        model_cache.has_states = isinstance(test_output, list) and len(test_output) == 3
         model_cache.is_loaded = True
         
         elapsed = time.time() - start_time
-        logger.info(f"Models loaded successfully in {elapsed:.2f}s")
+        logger.info(f"Tokenizers loaded successfully in {elapsed:.2f}s")
         
     except Exception as e:
-        logger.error(f"Failed to load models: {e}")
-        logger.warning("Server starting without models - /summarize will return 503")
-        # Don't raise - allow server to start for API docs access
+        logger.error(f"Failed to load tokenizers: {e}")
+        logger.warning("Server starting without tokenizers - /summarize will return 503")
 
 
-def unload_models():
-    """Cleanup models from memory."""
-    logger.info("Unloading models...")
-    model_cache.encoder_model = None
-    model_cache.decoder_model = None
+def unload_tokenizers():
+    """Cleanup tokenizers from memory."""
+    logger.info("Unloading tokenizers...")
     model_cache.text_tokenizer = None
     model_cache.summary_tokenizer = None
     model_cache.is_loaded = False
@@ -111,10 +99,10 @@ def unload_models():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup
-    load_models()
+    load_tokenizers()
     yield
     # Shutdown
-    unload_models()
+    unload_tokenizers()
 
 
 # ============================================
@@ -199,105 +187,22 @@ class ErrorResponse(BaseModel):
 # ============================================
 # Summarization Logic
 # ============================================
-def generate_summary(text: str, beam_width: int = 4, max_len: Optional[int] = None) -> str:
-    """Generate summary using beam search decoding."""
+def generate_summary(text: str, beam_width: int = 4) -> str:
+    """Generate summary using the inference module."""
     
     if not model_cache.is_loaded:
-        raise RuntimeError("Models not loaded")
+        raise RuntimeError("Tokenizers not loaded")
     
-    # Tokenize input
-    input_seq = model_cache.text_tokenizer.encode([text])
-    input_seq = np.array(input_seq)
+    # Clean and preprocess text
+    cleaned_text = clean_text(text)
     
-    # Get encoder outputs
-    encoder_outputs, state_h, state_c = model_cache.encoder_model.predict(input_seq, verbose=0)
+    # Encode text using tokenizer
+    encoded_text = model_cache.text_tokenizer.encode([cleaned_text])
     
-    # Build vocabulary mappings
-    vocab = model_cache.summary_tokenizer.vectorizer.get_vocabulary()
-    index_word = dict(enumerate(vocab))
-    word_index = {w: i for i, w in index_word.items()}
+    # Generate summary using existing inference function
+    summary_text = summarize(encoded_text, model_cache.summary_tokenizer, beam_width=beam_width)
     
-    start_token = word_index.get("start")
-    end_token = word_index.get("end")
-    
-    if start_token is None or end_token is None:
-        raise ValueError("start/end token missing from vocabulary")
-    
-    # Penalty words for more informative summaries
-    BAD_WORDS = {"great", "good", "love", "yum", "nice", "product"}
-    
-    # Beam search
-    max_summary_len = max_len or MAX_SUMMARY_LEN
-    beams = [([start_token], 0.0, state_h, state_c, set())]
-    
-    for step in range(max_summary_len):
-        new_beams = []
-        
-        for tokens, score, h, c, coverage in beams:
-            if tokens[-1] == end_token:
-                new_beams.append((tokens, score, h, c, coverage))
-                continue
-            
-            target_seq = np.array([[tokens[-1]]])
-            
-            decoder_output = model_cache.decoder_model.predict(
-                [target_seq, encoder_outputs, h, c],
-                verbose=0
-            )
-            
-            if model_cache.has_states:
-                output_tokens, new_h, new_c = decoder_output
-            else:
-                output_tokens = decoder_output
-                new_h, new_c = h, c
-            
-            probs = output_tokens[0, -1, :].astype("float64")
-            
-            # Repetition penalty
-            for t in tokens:
-                probs[t] *= 0.5
-            
-            # Generic word penalty
-            for w in BAD_WORDS:
-                idx = word_index.get(w)
-                if idx is not None:
-                    probs[idx] *= 0.3
-            
-            # Normalize
-            probs /= probs.sum() + 1e-9
-            
-            top_indices = np.argsort(probs)[-beam_width:]
-            
-            for idx in top_indices:
-                p = probs[idx]
-                if p <= 0:
-                    continue
-                
-                new_tokens = tokens + [idx]
-                new_score = score + np.log(p + 1e-9)
-                
-                # Coverage penalty
-                new_coverage = coverage.copy()
-                if idx in new_coverage:
-                    new_score -= 1.0
-                new_coverage.add(idx)
-                
-                length_penalty = (len(new_tokens) ** 0.7)
-                final_score = new_score / length_penalty
-                
-                new_beams.append((new_tokens, final_score, new_h, new_c, new_coverage))
-        
-        beams = sorted(new_beams, key=lambda x: x[1], reverse=True)[:beam_width]
-    
-    best_tokens = beams[0][0]
-    
-    summary_words = [
-        index_word.get(t, "")
-        for t in best_tokens
-        if t not in (start_token, end_token, 0)
-    ]
-    
-    return " ".join(summary_words)
+    return summary_text
 
 
 # ============================================
@@ -353,8 +258,7 @@ async def summarize_text(request: SummarizeRequest):
         
         summary = generate_summary(
             text=request.text,
-            beam_width=request.beam_width,
-            max_len=request.max_length
+            beam_width=request.beam_width
         )
         
         elapsed_ms = (time.time() - start_time) * 1000
@@ -431,7 +335,7 @@ async def model_info():
     """Get information about the loaded model."""
     
     if not model_cache.is_loaded:
-        raise HTTPException(status_code=503, detail="Models not loaded")
+        raise HTTPException(status_code=503, detail="Tokenizers not loaded")
     
     return {
         "encoder_path": ENCODER_PATH,
@@ -439,7 +343,6 @@ async def model_info():
         "max_text_length": MAX_TEXT_LEN,
         "max_summary_length": MAX_SUMMARY_LEN,
         "latent_dimension": LATENT_DIM,
-        "has_state_outputs": model_cache.has_states,
         "text_vocab_size": len(model_cache.text_tokenizer.get_vocab()),
         "summary_vocab_size": len(model_cache.summary_tokenizer.get_vocab())
     }
