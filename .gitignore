@@ -1,19 +1,129 @@
-# datasets
-data/
-*.csv
+# ============================================
+# Environment Variables
+# ============================================
+.env
+.env.local
+.env.*.local
+.env.production
+.env.development
 
-# models
+# ============================================
+# Python
+# ============================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# ============================================
+# Virtual Environments
+# ============================================
+venv/
+venv_gpu/
+ENV/
+env/
+.venv/
+
+# ============================================
+# Datasets
+# ============================================
+data/raw/
+data/preprocessed/
+*.csv
+*.json
+*.parquet
+
+# ============================================
+# Model Artifacts
+# ============================================
 models/saved/
 *.h5
 *.keras
+*.pt
+*.pth
+*.onnx
+*.pb
+*.tflite
 seq2seq.h5
+checkpoints/
+*.ckpt
+*.ckpt.*
 
-# notebooks
-*.ipynb_checkpoints
+# ============================================
+# Tokenizers
+# ============================================
+tokenizers/
+*.pickle
+*.pkl
+
+# ============================================
+# Logs & Metrics
+# ============================================
+logs/
+*.log
+tensorboard/
+wandb/
+mlruns/
+runs/
+
+# ============================================
+# Notebooks
+# ============================================
+.ipynb_checkpoints/
 *.ipynb
 
-# python
-__pycache__/
-.env
-venv_gpu/
-venv/
+# ============================================
+# IDE & Editor
+# ============================================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.pydevproject
+.settings/
+
+# ============================================
+# OS Generated
+# ============================================
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# ============================================
+# Testing
+# ============================================
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+
+# ============================================
+# Misc
+# ============================================
+*.tmp
+*.temp
+*.bak
+.cache/
