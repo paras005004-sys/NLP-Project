@@ -1,5 +1,16 @@
+# Core ML
 tensorflow
 pandas
 datasets
 tqdm
 rouge-score
+numpy
+
+# API
+fastapi
+uvicorn[standard]
+python-dotenv
+pydantic
+
+# Utilities
+python-multipart
