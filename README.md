@@ -1,31 +1,33 @@
-# 📝 Text Summarization with Seq2Seq Attention
+# Text Summarization with Seq2Seq Attention
 
-A deep learning-based text summarization system using an Encoder-Decoder architecture with Attention mechanism. This project includes a trained model, inference pipeline, and **dual API backends** - FastAPI (Python) and Express.js (Node.js) for serving predictions.
+A deep learning-based text summarization system using an Encoder-Decoder architecture with Attention mechanism. This project includes a trained model, inference pipeline, dual API backends (FastAPI and Express.js), and a modern Next.js frontend application.
 
 ![Python](https://img.shields.io/badge/Python-3.13-blue)
 ![Node.js](https://img.shields.io/badge/Node.js-18+-green)
 ![TensorFlow](https://img.shields.io/badge/TensorFlow-2.x-orange)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.128-teal)
 ![Express.js](https://img.shields.io/badge/Express.js-5.x-lightgrey)
+![Next.js](https://img.shields.io/badge/Next.js-16-black)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 
 ---
 
-## 🚀 Features
+## Features
 
 - **Seq2Seq Architecture**: Encoder-Decoder model with LSTM layers
-- **Attention Mechanism**: Improved summary quality with attention
+- **Attention Mechanism**: Improved summary quality with Bahdanau attention
 - **Beam Search Decoding**: Configurable beam width for better outputs
 - **Dual API Backends**: 
   - **FastAPI** (Python) - Native Python integration
   - **Express.js** (Node.js) - JavaScript/Node.js integration
+- **Modern Frontend**: Next.js application with real-time summarization
 - **ROUGE Evaluation**: Built-in evaluation metrics
 - **Preprocessing Pipeline**: Text cleaning and tokenization
 - **Production Ready**: CORS, security headers, compression, logging
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 DL_Project/
@@ -47,6 +49,14 @@ DL_Project/
 │   │   └── modelService.js     # Python bridge service
 │   └── python/
 │       └── inference_bridge.py # Python inference script
+│
+├── frontend/                   # Next.js frontend application
+│   ├── src/
+│   │   ├── app/                # Next.js App Router pages
+│   │   ├── components/         # React components
+│   │   └── lib/                # API service and utilities
+│   ├── package.json
+│   └── README.md
 │
 ├── data/
 │   ├── download_xsum.py        # Dataset downloader
@@ -79,16 +89,18 @@ DL_Project/
 ├── requirements.txt            # Python dependencies
 ├── run_api.bat                 # FastAPI startup script (Windows)
 ├── run_express_api.bat         # Express.js startup script (Windows)
+├── run_frontend.bat            # Next.js startup script (Windows)
+├── run_all.bat                 # Start all services (Windows)
 └── README.md
 ```
 
 ---
 
-## 🛠️ Installation
+## Installation
 
 ### Prerequisites
 - Python 3.13+ (required for Keras 3.x compatibility)
-- Node.js 18+ (for Express.js API)
+- Node.js 18+ (for Express.js API and Next.js frontend)
 - pip / npm
 
 ### Setup
@@ -104,14 +116,21 @@ DL_Project/
    pip install -r requirements.txt
    ```
 
-3. **Install Node.js dependencies** (for Express.js API)
+3. **Install Node.js dependencies for Express.js API**
    ```bash
    cd express-api
    npm install
    cd ..
    ```
 
-4. **Configure environment**
+4. **Install Node.js dependencies for Frontend**
+   ```bash
+   cd frontend
+   npm install
+   cd ..
+   ```
+
+5. **Configure environment**
    ```bash
    cp .env.example .env
    # Edit .env as needed
@@ -119,7 +138,18 @@ DL_Project/
 
 ---
 
-## 🎯 Usage
+## Usage
+
+### Quick Start (All Services)
+
+```bash
+# Windows - Start backend and frontend together
+run_all.bat
+```
+
+This will start:
+- Express.js backend on http://localhost:3000
+- Next.js frontend on http://localhost:3001
 
 ### Option 1: FastAPI Backend (Python)
 
@@ -132,11 +162,9 @@ python -m uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
 **FastAPI Endpoints:**
-- **API**: http://localhost:8000
-- **Swagger Docs**: http://localhost:8000/docs
-- **ReDoc**: http://localhost:8000/redoc
-
----
+- API: http://localhost:8000
+- Swagger Docs: http://localhost:8000/docs
+- ReDoc: http://localhost:8000/redoc
 
 ### Option 2: Express.js Backend (Node.js)
 
@@ -151,12 +179,26 @@ npm start     # Production
 ```
 
 **Express.js Endpoints:**
-- **API**: http://localhost:3000
-- **Health Check**: http://localhost:3000/health
+- API: http://localhost:3000
+- Health Check: http://localhost:3000/health
+
+### Option 3: Next.js Frontend
+
+```bash
+# Using the batch file (Windows)
+run_frontend.bat
+
+# Using npm
+cd frontend
+npm run dev   # Development
+npm run build && npm start  # Production
+```
+
+**Frontend URL:** http://localhost:3001
 
 ---
 
-## 📡 API Reference
+## API Reference
 
 ### Common Endpoints (Both APIs)
 
@@ -183,13 +225,13 @@ npm start     # Production
 
 ---
 
-## 📋 Request/Response Examples
+## Request/Response Examples
 
 ### Summarize Single Text
 
 **Request:**
 ```bash
-curl -X POST "http://localhost:8000/summarize" \
+curl -X POST "http://localhost:3000/summarize" \
   -H "Content-Type: application/json" \
   -d '{
     "text": "Scientists have discovered a new species of deep-sea fish in the Pacific Ocean. The fish was found at depths of over 8000 meters with unique bioluminescent properties.",
@@ -249,7 +291,7 @@ curl -X POST "http://localhost:3000/summarize/batch" \
 
 ---
 
-## 🧠 Model Architecture
+## Model Architecture
 
 ### Encoder
 - Embedding Layer (256 dimensions)
@@ -258,7 +300,7 @@ curl -X POST "http://localhost:3000/summarize/batch" \
 
 ### Decoder
 - Embedding Layer (256 dimensions)
-- LSTM with Attention mechanism
+- LSTM with Bahdanau Attention mechanism
 - Dense output layer with softmax
 
 ### Training Configuration
@@ -275,7 +317,7 @@ curl -X POST "http://localhost:3000/summarize/batch" \
 
 ---
 
-## 📊 Evaluation
+## Evaluation
 
 Run inference tests with ROUGE evaluation:
 
@@ -287,9 +329,9 @@ This will output ROUGE-1, ROUGE-2, and ROUGE-L scores.
 
 ---
 
-## 🔧 Configuration
+## Configuration
 
-### Environment Variables (`.env`)
+### Environment Variables (.env)
 
 ```env
 # Model Configuration
@@ -314,11 +356,14 @@ LOG_LEVEL=INFO
 EXPRESS_PORT=3000
 NODE_ENV=development
 CORS_ORIGIN=*
+
+# Frontend
+NEXT_PUBLIC_API_URL=http://localhost:3000
 ```
 
 ---
 
-## 📦 Dependencies
+## Dependencies
 
 ### Python (FastAPI)
 ```
@@ -348,9 +393,20 @@ python-multipart
 }
 ```
 
+### Node.js (Frontend)
+```json
+{
+  "next": "16.1.6",
+  "react": "19.2.3",
+  "react-dom": "19.2.3",
+  "tailwindcss": "^4",
+  "typescript": "^5"
+}
+```
+
 ---
 
-## 🤝 Contributing
+## Contributing
 
 1. Fork the repository
 2. Create a feature branch (`git checkout -b feature/amazing-feature`)
@@ -360,13 +416,13 @@ python-multipart
 
 ---
 
-## 📄 License
+## License
 
 This project is licensed under the MIT License.
 
 ---
 
-## 👤 Author
+## Author
 
 **Samarth Srivastava**
 
@@ -374,9 +430,10 @@ This project is licensed under the MIT License.
 
 ---
 
-## 🙏 Acknowledgments
+## Acknowledgments
 
 - XSum Dataset for training data
 - TensorFlow/Keras team for the deep learning framework
-- FastAPI for the excellent Python web framework
+- FastAPI for the Python web framework
 - Express.js for the Node.js web framework
+- Next.js for the React framework

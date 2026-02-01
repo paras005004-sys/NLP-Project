@@ -1,16 +1,17 @@
 # Express.js Text Summarization API
 
-A Node.js/Express.js backend for text summarization using the trained Seq2Seq model with Attention.
+A Node.js/Express.js backend for text summarization using the trained Seq2Seq model with Attention mechanism.
 
 ## Features
 
 - **RESTful API** for text summarization
-- **Batch processing** support
+- **Batch processing** support (up to 10 texts)
 - **Health monitoring** endpoints
 - **Model info** endpoint
 - **CORS enabled** for cross-origin requests
 - **Security headers** with Helmet
 - **Request compression** with gzip
+- **Request logging** with Morgan
 - **Python bridge** for inference using the trained model
 
 ## Prerequisites
@@ -133,6 +134,18 @@ express-api/
 └── python/
     └── inference_bridge.py # Python inference script
 ```
+
+## Dependencies
+
+| Package | Version | Description |
+|---------|---------|-------------|
+| express | ^5.2.1 | Web framework |
+| cors | ^2.8.6 | Cross-origin resource sharing |
+| helmet | ^8.1.0 | Security headers |
+| compression | ^1.8.1 | Response compression |
+| morgan | ^1.10.1 | HTTP request logger |
+| dotenv | ^17.2.3 | Environment variables |
+| python-shell | ^5.0.0 | Python integration |
 
 ## License
 
