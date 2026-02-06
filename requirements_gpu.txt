@@ -1,0 +1,25 @@
+# GPU Training Requirements for Text Summarization
+# Use with: pip install -r requirements_gpu.txt
+# Requires: CUDA 11.8 + cuDNN 8.6 installed on system
+
+# Core ML - GPU Version
+tensorflow==2.15.0
+keras==2.15.0
+
+# Data Processing
+pandas
+numpy
+
+# Dataset
+datasets
+tqdm
+
+# Evaluation
+rouge-score
+
+# API (Optional - for running inference API)
+fastapi
+uvicorn[standard]
+python-dotenv
+pydantic
+python-multipart
